@@ -4,9 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
-	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/Shu045/Rezzolver/internal/services"
 	"golang.org/x/oauth2"
@@ -36,14 +34,12 @@ func (h *GitHubHandler) Login(w http.ResponseWriter, r *http.Request) {
 	})
 
 	url := h.OAuth.AuthCodeURL(state)
-	fmt.Println("AuthCodeURL : ", url)
-	http.Redirect(w, r, url, http.StatusNotFound)
+	http.Redirect(w, r, url, http.StatusFound)
 }
 
 func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie("oauth_state")
-	if err != nil || cookie.Value == "" ||
-		cookie.Value != r.URL.Query().Get("state") {
+	if err != nil || cookie.Value == "" || cookie.Value != r.URL.Query().Get("state") {
 		http.Error(w, "Invalid login state", http.StatusBadRequest)
 		return
 	}
@@ -54,7 +50,7 @@ func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		Path:   "/",
 		MaxAge: -1,
 	})
-	
+
 	if r.URL.Query().Get("error") != "" {
 		http.Error(w, "GitHub login was cancelled", http.StatusBadRequest)
 		return
@@ -66,7 +62,7 @@ func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
 	token, err := h.OAuth.Exchange(ctx, code)
@@ -76,20 +72,17 @@ func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user, err := services.GetUser(ctx, token.AccessToken)
-	if err != nil {
-		http.Error(w, "Could not get GitHub user", http.StatusBadGateway)
-		return
-	}
-
-	w.Header().Set("Content-Type", "text/plain")
+	w.Header().Set("ContentType", "text/plain")
 	w.Write([]byte("Successfully logged in as " + user.Login))
 
 }
 
 func randomState() (string, error) {
 	b := make([]byte, 32)
+
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
+
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }

@@ -10,10 +10,9 @@ import (
 )
 
 func main() {
-	// ctx := context.Background()
-	err := godotenv.Load()
-	if err != nil {
-		panic(err)
+
+	if err := godotenv.Load(); err != nil {
+		log.Println("No .env file found; using environment variables")
 	}
 
 	oauth := config.GitHubOAuth()

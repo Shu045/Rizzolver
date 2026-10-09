@@ -1,0 +1,110 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/Shu045/Rezzolver/internal/auth"
+	"github.com/google/go-github/github"
+	"github.com/joho/godotenv"
+)
+
+const (
+	owner = "Shu045"
+	repo  = "load-balancer"
+
+	baseBranch = "main"
+	newBranch  = "fix/update-main"
+	filePath   = "main.go"
+)
+
+func main() {
+	ctx := context.Background()
+	err := godotenv.Load()
+	if err != nil {
+		panic(err)
+	}
+
+	client := auth.Init()
+
+	branch, _, err := client.Repositories.GetBranch(
+		ctx,
+		owner,
+		repo,
+		baseBranch,
+	)
+
+	if err != nil {
+		panic(err)
+	}
+
+	baseSHA := branch.GetCommit().GetSHA()
+
+	ref := &github.Reference{
+		Ref: stringPtr("refs/heads/" + newBranch),
+		Object: &github.GitObject{
+			SHA: stringPtr(baseSHA),
+		},
+	}
+
+	_, _, err = client.Git.CreateRef(ctx, owner, repo, ref)
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println("Branch created")
+
+	file, _, _, err := client.Repositories.GetContents(ctx, owner, repo, "main.go", &github.RepositoryContentGetOptions{
+		Ref: "main",
+	})
+
+	if err != nil {
+		panic(err)
+	}
+	content, err := file.GetContent()
+
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println("-----------------------FILE CONTENT-----------------------")
+	fmt.Println(content)
+
+	newContent := strings.Replace(
+		content,
+		`fmt.Println("Load balancer started")`,
+		`fmt.Println("Load balancer started successfully")`,
+		1,
+	)
+
+	if newContent == content {
+		panic("target code was not found")
+	}
+
+	opts := &github.RepositoryContentFileOptions{
+		Message: stringPtr("fix: improve startup message"),
+		Content: []byte(newContent),
+		SHA:     stringPtr(file.GetSHA()),
+		Branch:  stringPtr("fix/update-main"),
+	}
+
+	result, _, err := client.Repositories.UpdateFile(
+		ctx,
+		owner,
+		repo,
+		"main.go",
+		opts,
+	)
+
+	if err != nil {
+		panic(err)
+	}
+
+	fmt.Println("Commit created:")
+	fmt.Println(result.Commit.HTMLURL)
+}
+
+func stringPtr(s string) *string {
+	return &s
+}

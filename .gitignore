@@ -5,6 +5,7 @@
 
 # Private keys and credentials
 keys/
+tmp.txt
 
 # Go build artifacts
 /bin/
@@ -19,3 +20,4 @@ keys/
 
 # OS files
 .DS_Store
+

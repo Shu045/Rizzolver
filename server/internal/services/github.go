@@ -5,15 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+
+	"github.com/Shu045/Rezzolver/internal/db"
 )
 
-type GitHubUser struct {
-	ID    int64  `json:"id"`
-	Login string `json:"login"`
-	Name  string `json:"name"`
+type GitHubProfile struct {
+	ID        int64   `json:"id"`
+	Login     string  `json:"login"`
+	Email     *string `json:"email"`
+	AvatarURL *string `json:"avatar_url"`
 }
 
-func GetUser(ctx context.Context, accessToken string) (*GitHubUser, error) {
+func GetUser(ctx context.Context, accessToken string) (*GitHubProfile, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/user", nil)
 	if err != nil {
 		return nil, err
@@ -32,9 +35,21 @@ func GetUser(ctx context.Context, accessToken string) (*GitHubUser, error) {
 		return nil, fmt.Errorf("GitHub API returned status %d", resp.StatusCode)
 	}
 
-	var user GitHubUser
-	if err := json.NewDecoder(resp.Body).Decode(&user); err != nil {
+	var profile GitHubProfile
+	if err := json.NewDecoder(resp.Body).Decode(&profile); err != nil {
 		return nil, err
 	}
-	return &user, nil
+
+	return &profile, nil
+}
+
+func StoreUser(ctx context.Context, queries *db.Queries, profile *GitHubProfile) error {
+	_, err := queries.CreateUser(ctx, db.CreateUserParams{
+		GithubID:  profile.ID,
+		Username:  profile.Login,
+		Email:     profile.Email,
+		AvatarUrl: profile.AvatarURL,
+	})
+
+	return err
 }

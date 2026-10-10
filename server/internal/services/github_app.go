@@ -1,6 +1,7 @@
 package services
 
 import (
+	"crypto/rsa"
 	"fmt"
 	"os"
 	"time"
@@ -28,6 +29,19 @@ func CreateAppJWT() (string, error) {
 
 	claims := jwt.MapClaims{
 		"iat": time.Now().Add(-time.Minute).Unix(),
-		"exp" : 
+		"exp": time.Now().Add(9 * time.Minute).Unix(),
+		"iss": appID,
 	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+
+	signedToken, err := token.SignedString(privateKey)
+
+	if err != nil {
+		return "", err
+	}
+
+	return signedToken, nil
 }
+
+var _ *rsa.PrivateKey

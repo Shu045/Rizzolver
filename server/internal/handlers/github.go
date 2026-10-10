@@ -6,16 +6,18 @@ import (
 	"encoding/base64"
 	"net/http"
 
+	"github.com/Shu045/Rezzolver/internal/db"
 	"github.com/Shu045/Rezzolver/internal/services"
 	"golang.org/x/oauth2"
 )
 
 type GitHubHandler struct {
 	OAuth *oauth2.Config
+	pool  *db.Queries
 }
 
-func NewGitHubHandler(oauth *oauth2.Config) *GitHubHandler {
-	return &GitHubHandler{OAuth: oauth}
+func NewGitHubHandler(oauth *oauth2.Config, pool *db.Queries) *GitHubHandler {
+	return &GitHubHandler{OAuth: oauth, pool: pool}
 }
 func (h *GitHubHandler) Login(w http.ResponseWriter, r *http.Request) {
 	state, err := randomState()
@@ -72,9 +74,18 @@ func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user, err := services.GetUser(ctx, token.AccessToken)
+	if err != nil {
+		http.Error(w, "Failed to fetch user", http.StatusNotFound)
+		return
+	}
+	err = services.StoreUser(ctx, h.pool, user)
+	if err != nil {
+		http.Error(w, "Failed to create user : "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
 	w.Header().Set("ContentType", "text/plain")
 	w.Write([]byte("Successfully logged in as " + user.Login))
-
 }
 
 func randomState() (string, error) {

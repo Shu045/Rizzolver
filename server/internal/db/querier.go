@@ -9,10 +9,15 @@ import (
 )
 
 type Querier interface {
+	AddGitHubRepo(ctx context.Context, arg AddGitHubRepoParams) (GithubRepo, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	DeleteGitHubRepo(ctx context.Context, arg DeleteGitHubRepoParams) error
 	DeleteUser(ctx context.Context, id int64) error
+	GetGitHubRepoByID(ctx context.Context, arg GetGitHubRepoByIDParams) (GithubRepo, error)
+	GetUserByEmail(ctx context.Context, email *string) (User, error)
 	GetUserByGitHubID(ctx context.Context, githubID int64) (User, error)
 	GetUserByID(ctx context.Context, id int64) (User, error)
+	ListGitHubReposByUser(ctx context.Context, userID int64) ([]GithubRepo, error)
 	ListUsers(ctx context.Context) ([]User, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error)
 	UpsertUser(ctx context.Context, arg UpsertUserParams) (User, error)

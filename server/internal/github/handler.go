@@ -1,13 +1,13 @@
-package handlers
+package github
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
+	"errors"
 	"net/http"
 
 	"github.com/Shu045/Rezzolver/internal/db"
-	"github.com/Shu045/Rezzolver/internal/services"
+	"github.com/Shu045/Rezzolver/internal/utils"
+	"github.com/jackc/pgx/v5"
 	"golang.org/x/oauth2"
 )
 
@@ -20,7 +20,7 @@ func NewGitHubHandler(oauth *oauth2.Config, pool *db.Queries) *GitHubHandler {
 	return &GitHubHandler{OAuth: oauth, pool: pool}
 }
 func (h *GitHubHandler) Login(w http.ResponseWriter, r *http.Request) {
-	state, err := randomState()
+	state, err := utils.RandomState()
 	if err != nil {
 		http.Error(w, "Could not start login", http.StatusInternalServerError)
 		return
@@ -73,27 +73,36 @@ func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := services.GetUser(ctx, token.AccessToken)
+	githubUser, err := GetUser(ctx, token.AccessToken)
 	if err != nil {
 		http.Error(w, "Failed to fetch user", http.StatusNotFound)
 		return
 	}
-	err = services.StoreUser(ctx, h.pool, user)
+	existingUser, err := h.pool.GetUserByEmail(ctx, githubUser.Email)
+
+	if err == nil {
+		w.Header().Set("Content-Type", "text/plain")
+		w.Write([]byte("Successfully logged in as " + existingUser.Username))
+		return
+	}
+
+	if !errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	user, err := h.pool.CreateUser(ctx, db.CreateUserParams{
+		GithubID:  githubUser.ID,
+		Username:  githubUser.Login,
+		Email:     githubUser.Email,
+		AvatarUrl: githubUser.AvatarURL,
+	})
+
 	if err != nil {
 		http.Error(w, "Failed to create user : "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	w.Header().Set("ContentType", "text/plain")
-	w.Write([]byte("Successfully logged in as " + user.Login))
-}
-
-func randomState() (string, error) {
-	b := make([]byte, 32)
-
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-
-	return base64.RawURLEncoding.EncodeToString(b), nil
+	w.Write([]byte("Successfully logged in as " + user.Username))
 }

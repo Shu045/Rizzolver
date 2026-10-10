@@ -7,9 +7,8 @@ import (
 	"os"
 
 	"github.com/Shu045/Rezzolver/internal/config"
-	"github.com/Shu045/Rezzolver/internal/database"
 	"github.com/Shu045/Rezzolver/internal/db"
-	"github.com/Shu045/Rezzolver/internal/handlers"
+	"github.com/Shu045/Rezzolver/internal/github"
 	"github.com/joho/godotenv"
 )
 
@@ -18,7 +17,7 @@ func main() {
 	if err := godotenv.Load(); err != nil {
 		log.Println("No .env file found; using environment variables")
 	}
-	pool, err := database.NewPostgres(ctx, os.Getenv("DATABASE_URL"))
+	pool, err := db.NewPostgres(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		log.Panic("Failed to create database pool\n")
 		return
@@ -27,7 +26,7 @@ func main() {
 	queries := db.New(pool)
 
 	oauth := config.GitHubOAuth()
-	githubHandler := handlers.NewGitHubHandler(oauth, queries)
+	githubHandler := github.NewGitHubHandler(oauth, queries)
 
 	http.HandleFunc("GET /login", githubHandler.Login)
 	http.HandleFunc("GET /auth/github/callback", githubHandler.Callback)

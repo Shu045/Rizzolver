@@ -1,2 +1,21 @@
-*.env
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Private keys and credentials
 keys/
+
+# Go build artifacts
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+
+# Local IDE / editor files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store

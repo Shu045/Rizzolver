@@ -8,6 +8,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type GithubRepo struct {
+	ID           int64
+	UserID       int64
+	GithubRepoID int64
+	RepoName     string
+	FullName     string
+	Private      bool
+	CreatedAt    pgtype.Timestamptz
+}
+
 type User struct {
 	ID        int64
 	GithubID  int64
